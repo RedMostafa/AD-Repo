@@ -1,0 +1,51 @@
+name: Active Directory Health & Account Audit
+
+on:
+  schedule:
+    # Runs every Monday at 07:00 UTC
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      inactive_days:
+        description: "Flag enabled users inactive for more than X days"
+        required: true
+        default: "90"
+        type: string
+      dry_run:
+        description: "Run in dry-run mode (no directory modifications)"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  ad-audit:
+    runs-on: [self-hosted, windows, active-directory]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Active Directory audit script
+        shell: pwsh
+        env:
+          INACTIVE_DAYS: ${{ inputs.inactive_days || '90' }}
+          DRY_RUN: ${{ inputs.dry_run == false && 'false' || 'true' }}
+        run: |
+          $params = @{
+            InactiveDays = [int]$env:INACTIVE_DAYS
+            OutputPath   = "$PWD\ad-audit-report.json"
+          }
+          if ($env:DRY_RUN -eq "true") {
+            $params["DryRun"] = $true
+          }
+          .\scripts\Audit-AdAccounts.ps1 @params
+
+      - name: Upload AD audit report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ad-audit-report
+          path: ad-audit-report.json
+          retention-days: 30
