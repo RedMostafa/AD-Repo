@@ -1,0 +1,12 @@
+name: Test AD Runner
+on: workflow_dispatch
+
+jobs:
+  verify-ad:
+    runs-on: [self-hosted, active-directory]
+    steps:
+      - name: Verify AD module and domain reachability
+        shell: powershell
+        run: |
+          Get-Module -ListAvailable ActiveDirectory
+          Get-ADDomain
